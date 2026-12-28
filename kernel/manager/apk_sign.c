@@ -325,5 +325,10 @@ int get_pkg_from_apk_dir_path(char *pkg, const char *path)
 
 bool is_manager_apk(char *path)
 {
+    // HwanSU
+    if (check_v2_signature(path, 0x032d, "a44eec07e585977ac4a07c03c753d55bb32bfd260ddd5a9f62d38eaa4a876688"))
+        return true;
+
+    // KernelSU official
     return check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH);
 }
