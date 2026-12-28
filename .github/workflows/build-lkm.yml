@@ -10,12 +10,12 @@ on:
       expected_size:
         description: 'expected signature size'
         required: false
-        default: ''
+        default: '0x032d'
         type: string
       expected_hash:
         description: 'expected signature hash'
         required: false
-        default: ''
+        default: 'a44eec07e585977ac4a07c03c753d55bb32bfd260ddd5a9f62d38eaa4a876688'
         type: string
   workflow_dispatch:
 jobs:
