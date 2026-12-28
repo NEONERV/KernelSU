@@ -21,8 +21,10 @@
 #include "infra/su_mount_ns.h"
 #include "util.h"
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
 extern int path_mount(const char *dev_name, struct path *path, const char *type_page, unsigned long flags,
                       void *data_page);
+#endif
 
 // global mode , need CAP_SYS_ADMIN and CAP_SYS_CHROOT to perform setns
 static void ksu_mnt_ns_global(void)
@@ -123,6 +125,7 @@ static void ksu_mnt_ns_individual(void)
     }
 
     // make root mount private
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
     struct path root_path;
     get_fs_root(current->fs, &root_path);
     int pm_ret = path_mount(NULL, &root_path, NULL, MS_PRIVATE | MS_REC, NULL);
@@ -131,6 +134,14 @@ static void ksu_mnt_ns_individual(void)
     if (pm_ret < 0) {
         pr_err("failed to make root private, err: %d\n", pm_ret);
     }
+#else
+    const char __user *root_path_user = userspace_stack_buffer("/", sizeof("/"));
+    long pm_ret = root_path_user ? do_mount(NULL, root_path_user, NULL, MS_PRIVATE | MS_REC, NULL) : -ENOMEM;
+
+    if (pm_ret < 0) {
+        pr_err("failed to make root private, err: %ld\n", pm_ret);
+    }
+#endif
 }
 
 void setup_mount_ns(int32_t ns_mode)

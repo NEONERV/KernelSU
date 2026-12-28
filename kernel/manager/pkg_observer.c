@@ -9,6 +9,7 @@
 #include <linux/task_work.h>
 #include <linux/version.h>
 #include "klog.h" // IWYU pragma: keep
+#include "ksu_compat.h"
 #include "manager/throne_tracker.h"
 
 #define MASK_SYSTEM (FS_CREATE | FS_MOVE | FS_EVENT_ON_CHILD)
@@ -73,8 +74,21 @@ static void ksu_free_mark(struct fsnotify_mark *mark)
     kfree(mark);
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+static int ksu_handle_event(struct fsnotify_group *group, struct inode *inode, u32 mask, const void *data,
+                            int data_type, const struct qstr *file_name, u32 cookie,
+                            struct fsnotify_iter_info *iter_info)
+{
+    return ksu_handle_inode_event(NULL, mask, inode, NULL, file_name, cookie);
+}
+#endif
+
 static const struct fsnotify_ops ksu_ops = {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
     .handle_inode_event = ksu_handle_inode_event,
+#else
+    .handle_event = ksu_handle_event,
+#endif
     .free_mark = ksu_free_mark,
 };
 

@@ -16,8 +16,10 @@
 #include <linux/compiler_types.h>
 #include <linux/hashtable.h>
 #include <linux/kref.h>
+#include <linux/sched/task.h>
 
 #include "klog.h" // IWYU pragma: keep
+#include "ksu_compat.h"
 #include "ksu.h"
 #include "runtime/ksud_boot.h"
 #include "selinux/selinux.h"

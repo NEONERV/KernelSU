@@ -11,6 +11,7 @@
 #include <linux/uaccess.h>
 #include <linux/version.h>
 
+#include "ksu_compat.h"
 #include "uapi/supercall.h"
 #include "supercall/internal.h"
 #include "arch.h"
