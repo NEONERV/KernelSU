@@ -62,12 +62,12 @@ __attribute__((no_stack_protector)) void __init ksu_setup_stack_chk_guard()
     __stack_chk_guard = canary;
 }
 
-__attribute__((naked)) int __init kernelsu_init_early(void)
+int __init kernelsu_init(void);
+
+__attribute__((no_stack_protector)) static int __init kernelsu_init_early(void)
 {
-    asm("mov x19, x30;\n"
-        "bl ksu_setup_stack_chk_guard;\n"
-        "mov x30, x19;\n"
-        "b kernelsu_init;\n");
+    ksu_setup_stack_chk_guard();
+    return kernelsu_init();
 }
 #define NEED_OWN_STACKPROTECTOR 1
 #else
