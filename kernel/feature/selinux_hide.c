@@ -1,3 +1,30 @@
+#include "feature/selinux_hide.h"
+
+#include <linux/init.h>
+#include <linux/printk.h>
+#include <linux/version.h>
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+
+void ksu_selinux_hide_handle_second_stage()
+{
+}
+void ksu_selinux_hide_handle_post_fs_data()
+{
+}
+void ksu_selinux_hide_drop_backup_if_unused()
+{
+}
+void __init ksu_selinux_hide_init()
+{
+    pr_info("selinux_hide: unsupported on this kernel version\n");
+}
+void __exit ksu_selinux_hide_exit()
+{
+}
+
+#else
+
 #include "selinux_hide.h"
 #include "infra/symbol_resolver.h"
 #include "linux/jump_label.h"
@@ -1910,3 +1937,5 @@ allow:
     avd->allowed = 0xffffffff;
     goto out;
 }
+
+#endif

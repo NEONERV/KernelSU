@@ -555,7 +555,6 @@ static bool add_filename_trans(struct policydb *db, const char *s, const char *t
 {
     struct type_datum *src, *tgt, *def;
     struct class_datum *cls;
-    struct filename_trans_key *new_key = NULL;
     int rc;
 
     src = symtab_search(&db->p_types, s);
@@ -579,6 +578,8 @@ static bool add_filename_trans(struct policydb *db, const char *s, const char *t
         return false;
     }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+    struct filename_trans_key *new_key = NULL;
     struct filename_trans_key key;
     key.ttype = tgt->value;
     key.tclass = cls->value;
@@ -586,7 +587,11 @@ static bool add_filename_trans(struct policydb *db, const char *s, const char *t
 
     struct filename_trans_datum *last = NULL;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
     struct filename_trans_datum *trans = policydb_filenametr_search(db, &key);
+#else
+    struct filename_trans_datum *trans = hashtab_search(&db->filename_trans, &key);
+#endif
     while (trans) {
         if (ebitmap_get_bit(&trans->stypes, src->value - 1)) {
             // Duplicate, overwrite existing data and return
@@ -618,7 +623,11 @@ static bool add_filename_trans(struct policydb *db, const char *s, const char *t
         }
         trans->next = last;
         trans->otype = def->value;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
         rc = hashtab_insert(&db->filename_trans, new_key, trans, filenametr_key_params);
+#else
+        rc = hashtab_insert(&db->filename_trans, new_key, trans);
+#endif
         if (rc) {
             pr_err("add_filename_trans: hashtab_insert failed: %d\n", rc);
             goto free_name;
@@ -627,6 +636,45 @@ static bool add_filename_trans(struct policydb *db, const char *s, const char *t
 
     db->compat_filename_trans_count++;
     return ebitmap_set_bit(&trans->stypes, src->value - 1, 1) == 0;
+#else /* < 5.7 */
+    struct filename_trans *new_key = NULL;
+    struct filename_trans key;
+
+    key.stype = src->value;
+    key.ttype = tgt->value;
+    key.tclass = cls->value;
+    key.name = (char *)o;
+
+    struct filename_trans_datum *trans = hashtab_search(db->filename_trans, &key);
+    if (trans != NULL) {
+        trans->otype = def->value;
+    } else {
+        trans = (struct filename_trans_datum *)kcalloc(1, sizeof(*trans), GFP_KERNEL);
+        if (!trans) {
+            pr_err("add_filename_trans: alloc filename_trans_datum failed\n");
+            goto out;
+        }
+        new_key = (struct filename_trans *)kzalloc(sizeof(*new_key), GFP_KERNEL);
+        if (!new_key) {
+            pr_err("add_filename_trans: alloc filename_trans_key failed\n");
+            goto free_trans;
+        }
+        *new_key = key;
+        new_key->name = kstrdup(key.name, GFP_KERNEL);
+        if (!new_key->name) {
+            pr_err("add_filename_trans: kstrdup name failed\n");
+            goto free_key;
+        }
+        trans->otype = def->value;
+        rc = hashtab_insert(db->filename_trans, new_key, trans);
+        if (rc) {
+            pr_err("add_filename_trans: hashtab_insert failed: %d\n", rc);
+            goto free_name;
+        }
+    }
+
+    return ebitmap_set_bit(&db->filename_trans_ttypes, tgt->value, 1) == 0;
+#endif
 
 free_name:
     kfree(new_key->name);
@@ -1275,6 +1323,8 @@ bool ksu_genfscon(struct policydb *db, const char *fs_name, const char *path, co
 
 // ======== sepolicy ========
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+
 void ksu_destroy_sepolicy(struct selinux_policy *pol)
 {
     if (!pol)
@@ -1363,3 +1413,5 @@ out_free_data:
 
     return ERR_PTR(ret);
 }
+
+#endif
